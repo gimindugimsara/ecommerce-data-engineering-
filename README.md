@@ -1,6 +1,8 @@
 # E-Commerce Data Engineering Pipeline
 
-A portfolio-ready batch data pipeline that generates realistic e-commerce data, cleans and validates it with Python and pandas, upserts it into PostgreSQL, and exposes business metrics for SQL and Power BI. Apache Airflow schedules and monitors the stages; Docker Compose runs the local services.
+A batch data engineering project that generates realistic e-commerce data, extracts and transforms it using Python and pandas, validates data quality, and prepares the cleaned datasets for loading into a PostgreSQL database.
+
+The project includes SQL queries for business analysis, automated data validation, and an Apache Airflow DAG for workflow orchestration. Docker Compose configuration is also included for setting up the local environment.
 
 ## Business problem and objectives
 
