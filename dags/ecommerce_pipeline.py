@@ -14,6 +14,7 @@ from src.main import (
     validate_processed_data,
 )
 
+# Retry failed tasks twice, with a short pause between attempts.
 DEFAULT_ARGS = {
     "owner": "ecommerce-data-engineering",
     "depends_on_past": False,
@@ -21,6 +22,7 @@ DEFAULT_ARGS = {
     "retry_delay": timedelta(minutes=5),
 }
 
+# Pipeline runs share the same processed files, so keep them from overlapping.
 with DAG(
     dag_id="ecommerce_pipeline",
     description="Generate, validate, and load daily e-commerce sales data",
@@ -56,6 +58,7 @@ with DAG(
         python_callable=run_post_load_quality_checks,
     )
 
+    # Keep validation ahead of loading, then check the database after the upserts.
     (
         generate_data
         >> extract_data

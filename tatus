@@ -1,0 +1,17 @@
+[33m6deddb5[m[33m ([m[1;36mHEAD[m[33m -> [m[1;32mmain[m[33m, [m[1;31morigin/main[m[33m)[m Update README
+[33m60590b4[m Add .gitkeep file to logs directory
+[33md154e57[m Initialize source package
+[33m7d03e37[m Add end-to-end pipeline orchestration
+[33m0ba525a[m Add SQL queries for sales analysis including revenue, order counts, and customer insights
+[33mabf2be7[m Add SQL script to create tables for customers, products, orders, and sales with necessary indexes
+[33me910e8a[m Add .gitkeep files to processed and raw data directories
+[33m3c5d984[m Add Airflow DAG for daily e-commerce ETL pipeline
+[33mc40fa71[m Add Docker configuration and initialization scripts for Airflow setup
+[33m5d55090[m Add unit tests for data transformation and validation functions
+[33m571b42b[m Implement data loading function to upsert validated datasets into PostgreSQL
+[33m1657ccf[m Add data validation module for transformed datasets and PostgreSQL warehouse
+[33m5846646[m Implement data transformation functions for order-level sales dataset
+[33me86e18a[m Implement data extraction functionality for e-commerce CSV files
+[33m6b31da5[m Add data generation script for e-commerce pipeline
+[33m87b9860[m Add requirements.txt with initial package dependencies
+[33mf75f988[m Initialize project structure and documentation

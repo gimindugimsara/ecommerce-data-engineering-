@@ -49,15 +49,18 @@ def generate_data(
     duplicate business keys, and a few invalid orders exercise downstream
     cleaning and validation rules.
     """
+    # Later steps assume each dataset has at least one row.
     if min(customers_count, products_count, orders_count) < 1:
         raise ValueError("Customer, product, and order counts must all be positive.")
 
     output_dir = Path(data_dir) if data_dir is not None else DEFAULT_DATA_DIR
     output_dir.mkdir(parents=True, exist_ok=True)
     faker = Faker("en_US")
+    # Faker has its own random generator, so seed it alongside the choices below.
     faker.seed_instance(seed)
     rng = random.Random(seed)
 
+    # Sequential IDs and unique emails give the customer data stable business keys.
     customers: list[dict[str, Any]] = []
     for customer_id in range(1, customers_count + 1):
         customers.append(
@@ -72,6 +75,7 @@ def generate_data(
             }
         )
 
+    # Prices and stock values follow the ranges expected by the warehouse schema.
     products: list[dict[str, Any]] = []
     for product_id in range(1, products_count + 1):
         category = rng.choice(CATEGORIES)
@@ -86,6 +90,8 @@ def generate_data(
         )
 
     statuses = ("pending", "processing", "shipped", "delivered", "cancelled")
+    # Link orders to generated customers and products so the clean sample has
+    # valid relationships before any deliberate issues are added.
     orders: list[dict[str, Any]] = []
     for order_id in range(1, orders_count + 1):
         orders.append(
@@ -102,6 +108,8 @@ def generate_data(
         )
 
     if inject_quality_issues:
+        # These known defects give the cleaning and validation stages realistic
+        # cases to handle.
         customers[0]["city"] = None
         products[0]["stock_quantity"] = None
         orders[0]["order_status"] = None
@@ -120,6 +128,7 @@ def generate_data(
     paths: dict[str, Path] = {}
     for name, rows in datasets.items():
         if inject_quality_issues:
+            # Duplicate the first business key to exercise downstream deduplication.
             rows = [*rows, rows[0].copy()]
         path = output_dir / f"{name}.csv"
         pd.DataFrame(rows).to_csv(path, index=False)

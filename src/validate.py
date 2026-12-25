@@ -13,6 +13,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from src.transform import VALID_STATUSES
 
 LOGGER = logging.getLogger(__name__)
+# Keep the expected schema and quality rules together so changes are easy to compare.
 DATASET_COLUMNS = {
     "customers": {"customer_id", "customer_name", "email", "city", "registration_date"},
     "products": {"product_id", "product_name", "category", "price", "stock_quantity"},
@@ -58,6 +59,7 @@ MANDATORY_COLUMNS = {
         "total_amount",
     ),
 }
+# Each table has a business key that must be present and unique.
 PRIMARY_KEYS = {
     "customers": "customer_id",
     "products": "product_id",
@@ -70,6 +72,7 @@ NUMERIC_COLUMNS = {
     "orders": ("order_id", "customer_id", "product_id", "quantity"),
     "sales": ("order_id", "customer_id", "product_id", "quantity", "unit_price", "total_amount"),
 }
+# Quantities and IDs must be whole numbers; prices and amounts may have decimals.
 INTEGER_COLUMNS = {
     "customers": ("customer_id",),
     "products": ("product_id", "stock_quantity"),
@@ -85,6 +88,7 @@ class DataValidationError(ValueError):
 def validate_data(data: Mapping[str, pd.DataFrame]) -> bool:
     """Validate business keys, required values, relationships, and sales rules."""
     errors: list[str] = []
+    # Check the shape first so later rules can safely access the expected columns.
     for name, required_columns in DATASET_COLUMNS.items():
         frame = data.get(name)
         if frame is None:
@@ -97,6 +101,7 @@ def validate_data(data: Mapping[str, pd.DataFrame]) -> bool:
     if errors:
         _raise_validation_errors(errors)
 
+    # Reject ambiguous keys before checking relationships or loading the tables.
     for name, frame in data.items():
         if name not in PRIMARY_KEYS:
             continue
@@ -106,6 +111,7 @@ def validate_data(data: Mapping[str, pd.DataFrame]) -> bool:
         if frame[key].duplicated().any():
             errors.append(f"{name}.{key} contains duplicate primary keys.")
 
+    # Empty strings count as missing for required text fields, not just nulls.
     for name, columns in MANDATORY_COLUMNS.items():
         frame = data[name]
         for column in columns:
@@ -115,6 +121,7 @@ def validate_data(data: Mapping[str, pd.DataFrame]) -> bool:
             if missing_values.any():
                 errors.append(f"{name}.{column} contains {int(missing_values.sum())} missing mandatory values.")
 
+    # Check numeric types before running comparisons such as price > 0.
     for name, columns in NUMERIC_COLUMNS.items():
         for column in columns:
             if not pd.api.types.is_numeric_dtype(data[name][column]):
@@ -130,6 +137,7 @@ def validate_data(data: Mapping[str, pd.DataFrame]) -> bool:
     products = data["products"]
     orders = data["orders"]
     sales = data["sales"]
+    # Check dimension references before trusting the denormalized sales rows.
     if not orders["customer_id"].isin(customers["customer_id"]).all():
         errors.append("orders.customer_id contains values absent from customers.")
     if not orders["product_id"].isin(products["product_id"]).all():
@@ -141,6 +149,8 @@ def validate_data(data: Mapping[str, pd.DataFrame]) -> bool:
     if not sales["product_id"].isin(products["product_id"]).all():
         errors.append("sales.product_id contains values absent from products.")
     if not sales.empty:
+        # Sales repeats order fields for reporting, so make sure the copied values
+        # still agree with the source order.
         order_columns = (
             "customer_id",
             "product_id",
@@ -163,6 +173,7 @@ def validate_data(data: Mapping[str, pd.DataFrame]) -> bool:
         if not expected_prices.eq(sales["unit_price"]).all():
             errors.append("sales.unit_price does not match the referenced product price.")
 
+    # Enforce business limits after checking that the values have the right types.
     if (products["price"] <= 0).any():
         errors.append("products.price must be positive.")
     if (products["stock_quantity"] < 0).any():
@@ -195,11 +206,13 @@ def validate_data(data: Mapping[str, pd.DataFrame]) -> bool:
 
 
 def _dates_are_valid(values: pd.Series) -> bool:
+    # Dates must parse successfully and cannot be in the future.
     parsed = pd.to_datetime(values, errors="coerce", format="ISO8601")
     return bool(parsed.notna().all() and (parsed.dt.date <= date.today()).all())
 
 
 def _raise_validation_errors(errors: list[str]) -> None:
+    # Log all discovered quality issues together before stopping the pipeline.
     message = "Data quality validation failed:\n- " + "\n- ".join(errors)
     LOGGER.error(message)
     raise DataValidationError(message)
@@ -209,6 +222,8 @@ def validate_loaded_data(database_url: str | None = None) -> dict[str, int]:
     """Check key warehouse invariants after loading and return table row counts."""
     url = database_url or _database_url_from_environment()
     engine = create_engine(url, pool_pre_ping=True)
+    # The in-memory checks cannot catch issues introduced while writing to the
+    # warehouse, so verify key relationships and revenue after the load.
     checks = {
         "sales_negative_amounts": "SELECT COUNT(*) FROM sales WHERE total_amount < 0",
         "sales_missing_orders": """
@@ -243,6 +258,8 @@ def validate_loaded_data(database_url: str | None = None) -> dict[str, int]:
     }
     try:
         with engine.connect() as connection:
+            # Return row counts with the check results so task logs show what was
+            # in the warehouse when these checks ran.
             counts = {
                 table: int(connection.execute(text(f"SELECT COUNT(*) FROM {table}")).scalar_one())
                 for table in ("customers", "products", "orders", "sales")
@@ -272,8 +289,10 @@ def _database_url_from_environment() -> str:
     from sqlalchemy.engine import URL
 
     project_root = Path(__file__).resolve().parents[1]
+    # Keep values already supplied by the process environment unchanged.
     load_dotenv(project_root / ".env", override=False)
     required = ("DB_USER", "DB_PASSWORD")
+    # Fail early rather than trying to connect with incomplete credentials.
     missing = [key for key in required if not os.environ.get(key)]
     if missing:
         raise RuntimeError(f"Missing database environment variables: {', '.join(missing)}")

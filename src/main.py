@@ -26,12 +26,14 @@ DATE_COLUMNS = {
 def generate_source_data() -> dict[str, str]:
     """Generate the deterministic raw CSV sources."""
     paths = generate_data(data_dir=RAW_DATA_DIR)
+    # Return strings because Airflow task results are serialized between tasks.
     return {name: str(path) for name, path in paths.items()}
 
 
 def extract_source_data() -> dict[str, int]:
     """Read raw CSV sources and report extracted row counts."""
     extracted = extract_data(RAW_DATA_DIR)
+    # Row counts make it easy to confirm that each source was read.
     return {name: len(frame) for name, frame in extracted.items()}
 
 
@@ -40,6 +42,7 @@ def transform_source_data() -> dict[str, int]:
     extracted = extract_data(RAW_DATA_DIR)
     transformed = transform_data(extracted)
     PROCESSED_DATA_DIR.mkdir(parents=True, exist_ok=True)
+    # These files let each Airflow task pick up the output of the previous one.
     for name, frame in transformed.items():
         frame.to_csv(PROCESSED_DATA_DIR / f"{name}.csv", index=False)
     counts = {name: len(frame) for name, frame in transformed.items()}
@@ -56,6 +59,7 @@ def read_processed_data(data_dir: Path | str | None = None) -> dict[str, pd.Data
         if not path.is_file():
             raise FileNotFoundError(f"Processed dataset does not exist: {path}")
         frame = pd.read_csv(path)
+        # CSVs do not retain date types, so restore them before validation/loading.
         for column in DATE_COLUMNS.get(name, ()):
             frame[column] = pd.to_datetime(frame[column], errors="raise").dt.date
         frames[name] = frame
@@ -64,6 +68,7 @@ def read_processed_data(data_dir: Path | str | None = None) -> dict[str, pd.Data
 
 def validate_processed_data() -> bool:
     """Validate the persisted transformed datasets before database loading."""
+    # Re-read the saved files so validation checks the same inputs the loader uses.
     return validate_data(read_processed_data())
 
 
@@ -73,7 +78,7 @@ def load_processed_data(database_url: str | None = None) -> dict[str, int]:
 
 
 def run_post_load_quality_checks(database_url: str | None = None) -> dict[str, int]:
-    """Run referential-integrity and negative-revenue checks on the warehouse."""
+    # Check warehouse relationships and sales amounts after loading.
     return validate_loaded_data(database_url=database_url)
 
 
@@ -82,6 +87,7 @@ def run_pipeline(
     generate_source: bool = True,
 ) -> dict[str, int]:
     """Execute the complete ETL flow and return the resulting warehouse counts."""
+    # When generation is skipped, the caller is responsible for providing raw CSVs.
     if generate_source:
         generate_source_data()
     extract_source_data()

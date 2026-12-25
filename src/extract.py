@@ -10,13 +10,16 @@ DEFAULT_DATA_DIR = Path(__file__).resolve().parents[1] / "data" / "raw"
 SOURCE_FILES = ("customers", "products", "orders")
 
 
+# Raised when a source CSV cannot be read as a usable dataset.
 class DataExtractionError(RuntimeError):
-    """Raised when a source CSV cannot be read as a usable dataset."""
+    pass
 
 
 def extract_data(data_dir: Path | str | None = None) -> dict[str, pd.DataFrame]:
-    """Load all required CSV files from ``data_dir`` or the default raw folder."""
+    # Load all required source CSVs and fail clearly on missing or unusable files.
     source_dir = Path(data_dir) if data_dir is not None else DEFAULT_DATA_DIR
+    # Check the full input set first so a missing file is reported clearly,
+    # before any of the available files are read.
     missing = [name for name in SOURCE_FILES if not (source_dir / f"{name}.csv").is_file()]
     if missing:
         message = f"Missing source CSV files in {source_dir}: {', '.join(missing)}"
@@ -26,6 +29,8 @@ def extract_data(data_dir: Path | str | None = None) -> dict[str, pd.DataFrame]:
     extracted: dict[str, pd.DataFrame] = {}
     for name in SOURCE_FILES:
         path = source_dir / f"{name}.csv"
+        # Keep file-read errors specific so an operator can tell bad CSV content
+        # from a missing header or a filesystem problem.
         try:
             frame = pd.read_csv(path)
         except pd.errors.EmptyDataError as exc:

@@ -1,3 +1,4 @@
+# Share the same image, environment, and project mount across Airflow services.
 x-airflow-common: &airflow-common
   build:
     context: .
@@ -26,6 +27,7 @@ x-airflow-common: &airflow-common
     - ./dags:/opt/airflow/dags
 
 services:
+  # The warehouse and Airflow metadata use separate databases on this server.
   postgres:
     image: postgres:16
     environment:
@@ -38,6 +40,7 @@ services:
       - postgres_data:/var/lib/postgresql/data
       - ./docker/init-databases.sh:/docker-entrypoint-initdb.d/10-init-airflow-db.sh:ro
     healthcheck:
+      # The doubled dollar signs leave variable expansion to the container shell.
       test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
       interval: 5s
       timeout: 5s
@@ -68,4 +71,5 @@ services:
         condition: service_completed_successfully
 
 volumes:
+  # Keep database contents when containers are recreated.
   postgres_data:

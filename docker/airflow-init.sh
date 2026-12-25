@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+# Apply metadata migrations before the scheduler and webserver start.
 airflow db migrate
 
+# Avoid recreating the admin account when this init service is rerun.
 if airflow users list --output json | python -c '
 import json
 import sys

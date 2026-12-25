@@ -6,6 +6,7 @@ from src.transform import transform_data
 
 
 def sample_sources():
+    # Include duplicate keys and invalid values to exercise the cleaning rules.
     return {
         "customers": pd.DataFrame(
             [
@@ -98,6 +99,7 @@ def sample_sources():
 
 def test_transform_deduplicates_cleans_types_and_calculates_sales():
     source = sample_sources()
+    # The transform should produce cleaned frames without changing its inputs.
     before = {name: frame.copy(deep=True) for name, frame in source.items()}
 
     result = transform_data(source)

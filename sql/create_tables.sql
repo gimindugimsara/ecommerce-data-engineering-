@@ -1,3 +1,5 @@
+-- Store customer and product attributes separately from orders for reuse.
+-- IF NOT EXISTS lets the loader run this schema setup on every pipeline run.
 CREATE TABLE IF NOT EXISTS customers (
     customer_id BIGINT PRIMARY KEY,
     customer_name VARCHAR(200) NOT NULL,
@@ -14,6 +16,7 @@ CREATE TABLE IF NOT EXISTS products (
     stock_quantity INTEGER NOT NULL CHECK (stock_quantity >= 0)
 );
 
+-- Foreign keys and checks protect the warehouse even if data bypasses Python validation.
 CREATE TABLE IF NOT EXISTS orders (
     order_id BIGINT PRIMARY KEY,
     customer_id BIGINT NOT NULL REFERENCES customers(customer_id),
@@ -25,6 +28,7 @@ CREATE TABLE IF NOT EXISTS orders (
     )
 );
 
+-- Sales keeps one row per order with customer and product details for reporting.
 CREATE TABLE IF NOT EXISTS sales (
     order_id BIGINT PRIMARY KEY REFERENCES orders(order_id),
     customer_id BIGINT NOT NULL REFERENCES customers(customer_id),
@@ -42,6 +46,7 @@ CREATE TABLE IF NOT EXISTS sales (
     total_amount NUMERIC(14, 2) NOT NULL CHECK (total_amount >= 0)
 );
 
+-- These indexes support common joins and date/category/city reporting filters.
 CREATE INDEX IF NOT EXISTS idx_orders_customer_id ON orders(customer_id);
 CREATE INDEX IF NOT EXISTS idx_orders_product_id ON orders(product_id);
 CREATE INDEX IF NOT EXISTS idx_orders_order_date ON orders(order_date);

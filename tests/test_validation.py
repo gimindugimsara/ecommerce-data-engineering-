@@ -5,6 +5,7 @@ from src.validate import DataValidationError, validate_data
 
 
 def valid_data():
+    # Use matching customer, product, order, and sales records for valid cases.
     customers = pd.DataFrame(
         [
             {
@@ -80,6 +81,7 @@ def test_valid_data_passes_all_checks():
 def test_invalid_records_raise_useful_validation_errors(dataset, column, value, message):
     data = valid_data()
     if isinstance(value, str):
+        # Store invalid text as an object so pandas accepts it in numeric columns.
         data[dataset][column] = data[dataset][column].astype("object")
     data[dataset].loc[0, column] = value
 
