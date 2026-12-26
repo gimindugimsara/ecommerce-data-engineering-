@@ -5,6 +5,7 @@ from typing import Mapping
 
 import pandas as pd
 
+
 LOGGER = logging.getLogger(__name__)
 VALID_STATUSES = {"pending", "processing", "shipped", "delivered", "cancelled"}
 REQUIRED_COLUMNS = {
